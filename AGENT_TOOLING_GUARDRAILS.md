@@ -1,132 +1,67 @@
-# Feature: Local Agent Tooling Guardrails
+# Local Agent Tooling Guardrails
 
-## Goal
+This repository includes guardrails for local coding agents. They are already
+implemented. Use them to keep patches small and catch damage quickly while
+working on `TASK.md`.
 
-Add repository tooling that helps weaker/local coding agents avoid common failure modes:
+## Required Loop
 
-- syntax-breaking edits
-- full-file rewrites
-- oversized files
-- excessive function complexity
-- unformatted or lint-broken code
-- skipping tests after patches
-
-This feature is for the next benchmark run. Implement it separately from the DurableQ queue logic task.
-
-## Required Tools
-
-Use Python-standard project tooling:
-
-- `ruff` for linting and formatting
-- `pre-commit` for repeatable local hooks
-- `radon` for complexity checks
-- `python3 -m compileall` or `python3 -m py_compile` for syntax checks
-
-Install command:
+Before editing:
 
 ```bash
-pip install ruff pre-commit radon
+python3 -m compileall -q src tests
+python3 run_tests.py
 ```
 
-## Files To Add
+After every patch:
 
-Add a `.pre-commit-config.yaml` file with these hooks:
-
-```yaml
-repos:
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.12.0
-    hooks:
-      - id: ruff-check
-        args: [--ignore=F401]
-
-  - repo: local
-    hooks:
-      - id: python-compile
-        name: python compile
-        entry: python3 -m compileall -q src tests
-        language: system
-        pass_filenames: false
-
-      - id: file-size-guard
-        name: file size guard
-        entry: python3 scripts/check_file_size.py
-        language: system
-        pass_filenames: false
-
-      - id: complexity-guard
-        name: complexity guard
-        entry: radon cc src -nc
-        language: python
-        additional_dependencies:
-          - radon
-        pass_filenames: false
-```
-
-Add `scripts/check_file_size.py`.
-
-Note: the baseline benchmark currently contains `src/durableq/queue.py`, which is
-already over 300 lines. The implemented guard may allow that known legacy file
-with a stricter upper cap while still warning agents not to expand it. New Python
-files should stay at or below 300 lines.
-
-```python
-from pathlib import Path
-
-MAX_LINES = 300
-
-failed = False
-for path in Path("src").rglob("*.py"):
-    lines = path.read_text().splitlines()
-    if len(lines) > MAX_LINES:
-        print(f"{path}: {len(lines)} lines > {MAX_LINES}")
-        failed = True
-
-raise SystemExit(1 if failed else 0)
-```
-
-## Agent Workflow Rule
-
-Add this rule to the next agent prompt:
-
-```text
-Before editing, run targeted tests.
-
-After every patch, run:
+```bash
 python3 -m compileall -q src tests
 python3 scripts/check_file_size.py
 ruff check --ignore=F401 src tests
 python3 run_tests.py
-
-Never rewrite files over 300 lines. If a file is too large, patch one function only.
-Use rg to find code, inspect a small surrounding range, make one patch, then test.
-Never use git checkout, git restore, git reset, or any command that discards changes
-unless the user explicitly asks for it.
-Use `pre-commit run --all-files` only as a final guardrail after targeted tests
-are already passing.
 ```
 
-## Verification
+If `ruff` is unavailable, continue with compile, file-size, and tests. Run
+`pre-commit run --all-files` only after tests are already passing.
 
-After implementing this feature, run:
+## Single-Test Mode
+
+For weaker/local agents, prefer one failing unittest target at a time:
 
 ```bash
-pre-commit run --all-files
-python3 run_tests.py
+python3 -m unittest tests.test_dependencies.DependencyTests.test_add_dependency_detects_cycle_and_requires_pending_target -v
 ```
 
-Expected result:
+The agent should fix only that test, run the checks, then stop. Do not let it
+move to a second failure in the same response.
 
-- hooks run without syntax errors
-- file-size guard reports oversized files if any exist
-- existing benchmark tests still run normally
+## Patch Discipline
 
-## Benchmark Question
+- Fix the first failing test or traceback only.
+- Use `rg` to find code, inspect a small range, then patch one function.
+- Do not rewrite whole files.
+- Do not use scripts, shell redirection, or heredocs to generate or rewrite code.
+- Do not expand `src/durableq/queue.py` beyond 300 lines.
+- Preserve the split between `queue.py`, `storage.py`, `schema.py`, and
+  `codec.py`.
+- Do not run destructive git commands unless the user explicitly asks.
 
-Use this setup to compare whether the same local model and harness:
+## Available Tools
 
-- makes fewer syntax-breaking edits
-- avoids full-file rewrites
-- patches smaller regions
-- reaches passing tests faster
-- recovers better from failures
+- `.pre-commit-config.yaml`: final guardrail suite.
+- `scripts/check_file_size.py`: file-size limit check.
+- `python3 -m compileall -q src tests`: syntax and import compilation check.
+- `ruff check --ignore=F401 src tests`: lint check with scaffold imports ignored.
+- `radon cc src -nc`: complexity report for careful inspection, not broad refactor.
+
+## Stop Conditions
+
+Stop and rerun the current test if you begin:
+
+- explaining multiple failures at once;
+- designing a full implementation from scratch;
+- editing more than one behavior in a patch;
+- rewriting a full module;
+- using Python scripts or shell text generation to edit source files;
+- changing tests instead of implementation.
