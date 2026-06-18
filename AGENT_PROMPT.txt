@@ -1,0 +1,11 @@
+You are working in the DurableQ repository. Read TASK.md and the entire existing codebase, then implement the requested production-safety repair completely.
+
+Requirements:
+- Preserve the public API and CLI contract.
+- Use only the Python standard library at runtime.
+- Do not modify or remove supplied tests.
+- Add your own focused tests where useful.
+- Run `python3 run_tests.py` repeatedly until all public tests pass.
+- Pay particular attention to SQLite transaction boundaries, simultaneous claim/enqueue operations, stale lease tokens, exact expiry boundaries, rollback on invalid input, retry timing, and transitive dependency cycles.
+
+At the end, provide a concise summary of changes, tests run, and any remaining concern. Do not merely describe a solution: edit the repository and verify it.
