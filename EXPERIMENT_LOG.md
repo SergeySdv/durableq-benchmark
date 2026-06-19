@@ -29,6 +29,7 @@ main failure or improvement observed.
 | 2026-06-19 | Pi v0.79.7 | `qwen3.6:35b-mlx` | low | next task without refreshed prompt | dirty after validation fix | drifted | no patch recorded | User said "move to next task"; agent read `TASK.md`, ran discovery, read multiple test files, and started planning broad `queue.py` implementation. Stop and restart with exact target prompt. |
 | 2026-06-19 | Pi v0.79.7 | `zai-glm-4.7` | low | single-test planned | dirty after queue rollback | passed target, then drifted | `DedupeTests.test_active_dedupe_returns_original_job` OK | Good targeted dedupe patch in `enqueue()`. After "go on", agent ran broader dependency tests and edited `claim()` outside scope; incomplete `claim()` change was removed. |
 | 2026-06-19 | Pi v0.79.7 | `qwen3.6:27b-mlx` | low | single-test planned | `760ce99` | passed target, then drifted | `BasicQueueTests.test_validation_and_missing_job_errors` OK | Applied narrow `ValidationError` import and `max_attempts` validation. Did not stop after pass; read extra files, ran broader tests, and moved itself to dedupe. Restart with refreshed prompt. |
+| 2026-06-19 | Pi v0.79.8 | `gemma4:26b-mlx` | low | single-test planned | TBD | planned | TBD | Next planned run. Use fresh solution branch naming, exact `AGENT_TASK_PROMPT.md` target, and stop after one patch plus compile/target-test verification. |
 
 ## Entry Template
 
