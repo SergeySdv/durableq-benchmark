@@ -11,28 +11,33 @@ Do not analyze all failures.
 
 Run only:
 python3 -m compileall -q src tests
-python3 -m unittest tests.test_basic.BasicTests.test_validation_and_missing_job_errors -v
+PYTHONPATH=".:./tests" python3 -m unittest tests.test_basic.BasicQueueTests.test_validation_and_missing_job_errors -v
 
 Fix only:
-tests.test_basic.BasicTests.test_validation_and_missing_job_errors
+tests.test_basic.BasicQueueTests.test_validation_and_missing_job_errors
 
 Allowed edit:
-src/durableq/queue.py enqueue() validation only.
+src/durableq/queue.py enqueue() max_attempts validation and ValidationError import only.
 
 Do not edit claim().
 Do not edit add_dependency().
 Do not edit fail().
+Do not edit complete().
+Do not edit reap_expired().
+Do not read TASK.md.
+Do not read unrelated test files.
+Do not run test discovery or run_tests.py.
 Do not use Python scripts.
 Do not use git commands.
 Do not rewrite a whole method unless the patch is under 10 lines.
 
 Inspect with:
-rg -n "def enqueue|max_attempts" src/durableq/queue.py
-nl -ba src/durableq/queue.py | sed -n '40,95p'
+rg -n "def enqueue|max_attempts|ValidationError|dedupe_key" src/durableq/queue.py src/durableq/exceptions.py
+nl -ba src/durableq/queue.py | sed -n '53,105p'
 
 After one patch, run only:
 python3 -m compileall -q src tests
-python3 -m unittest tests.test_basic.BasicTests.test_validation_and_missing_job_errors -v
+PYTHONPATH=".:./tests" python3 -m unittest tests.test_basic.BasicQueueTests.test_validation_and_missing_job_errors -v
 
 Then stop.
 ```
