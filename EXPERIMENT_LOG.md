@@ -113,3 +113,4 @@ Track prompt changes here.
 | 2026-06-19 | `AGENTS.md` | Moved persistent rules into Pi auto-loaded file. | Prevent Pi from missing `AGENT_PROMPT.txt`. | Pending. |
 | 2026-06-19 | `AGENT_TASK_PROMPT.md` | Added one-test prompt. | Reduce broad planning and whole-file rewrites. | Worked on first target; agent stayed narrow and stopped. |
 | 2026-06-19 | `AGENT_TASK_PROMPT.md` | Corrected first target to `BasicQueueTests` and included `PYTHONPATH=".:./tests"`. | Avoid import/class-name detour. | Pending. |
+| 2026-06-19 | `AGENT_TASK_PROMPT.md` | Replaced the single-test dedupe prompt with a smarter-model autonomous benchmark prompt. | Let stronger models choose the smallest coherent scope while preserving API, edit, and verification guardrails. | Pending. |

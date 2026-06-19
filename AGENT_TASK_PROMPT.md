@@ -1,70 +1,48 @@
-# Next Local Agent Task Prompt
+# Smart Local Agent Task Prompt
 
 Paste this after Pi starts and auto-loads `AGENTS.md`.
 
 ```text
-Use single-test mode.
+Work as an autonomous coding agent on this DurableQ benchmark.
 
-Do not implement TASK.md broadly.
-Do not read all tests.
-Do not analyze all failures.
+Goal:
+- Make the benchmark implementation correct, not just one isolated assertion.
+- Choose the smallest coherent implementation scope yourself. If one function is enough, patch one function. If several related functions must change together, make that related change set.
+- Prefer a clean, maintainable implementation over a test-specific workaround.
 
-Run only:
+Start by reading only what you need:
+- Read TASK.md.
+- Read the relevant source files.
+- Read tests only as needed to understand the expected public behavior.
+- Do not modify supplied tests.
+
+Before editing, establish the baseline:
 python3 -m compileall -q src tests
-PYTHONPATH=".:./tests" python3 -m unittest tests.test_dedupe.DedupeTests.test_active_dedupe_returns_original_job -v
+python3 run_tests.py
 
-Fix only:
-tests.test_dedupe.DedupeTests.test_active_dedupe_returns_original_job
+Implementation rules:
+- Preserve the public API, CLI contract, enum values, dataclass fields, exception types, and JSON field names.
+- Runtime code must use only the Python standard library.
+- Keep edits focused and explain the scope you chose before patching.
+- Do not rewrite whole files.
+- Do not use scripts, heredocs, shell redirection, or generated code to edit source files.
+- Do not collapse helper modules back into queue.py.
+- Keep src/durableq/queue.py under 300 lines.
+- Do not use git commands.
 
-Allowed edit:
-src/durableq/queue.py enqueue() active dedupe only.
-
-Do not edit claim().
-Do not edit add_dependency().
-Do not edit fail().
-Do not edit complete().
-Do not edit reap_expired().
-Do not read TASK.md.
-Do not read unrelated test files.
-Do not run test discovery or run_tests.py.
-Do not use Python scripts.
-Do not use git commands.
-Do not rewrite a whole method unless the patch is under 10 lines.
-
-Inspect with:
-rg -n "def enqueue|dedupe_key" src/durableq/queue.py src/durableq/schema.py
-nl -ba src/durableq/queue.py | sed -n '53,105p'
-
-After one patch, run only:
+After each patch, run:
 python3 -m compileall -q src tests
-PYTHONPATH=".:./tests" python3 -m unittest tests.test_dedupe.DedupeTests.test_active_dedupe_returns_original_job -v
+python3 scripts/check_file_size.py
+ruff check --ignore=F401 src tests
+python3 run_tests.py
 
-Then stop.
+If ruff is not installed, say that and continue with compile, file-size, and tests.
+
+Stop when:
+- The benchmark tests pass, or
+- You are blocked and can state the exact blocker, current failing command, and smallest next change.
+
+Do not continue into speculative refactors after tests pass.
 ```
 
-If that test passes, use this template for the next failing test:
-
-```text
-Use single-test mode.
-
-Run only:
-python3 -m compileall -q src tests
-python3 -m unittest <exact unittest target> -v
-
-Fix only:
-<exact unittest target>
-
-Allowed edit:
-<one function or one small module area only>
-
-Do not inspect unrelated failures.
-Do not use Python scripts.
-Do not use git commands.
-Do not rewrite a whole method unless the patch is under 10 lines.
-
-After one patch, run only:
-python3 -m compileall -q src tests
-python3 -m unittest <exact unittest target> -v
-
-Then stop.
-```
+For a narrower diagnostic run, replace the baseline and final test commands with one exact unittest target, but keep the same implementation rules.
