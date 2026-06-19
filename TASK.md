@@ -4,6 +4,22 @@ You inherited an incomplete SQLite-backed work queue used by local build and cod
 
 This is a repository-level task. Read the whole repository before editing. You may refactor implementation code and add tests, but **do not modify or remove the supplied tests**.
 
+## Implementation layout
+
+The queue implementation is intentionally split into small modules so local
+coding agents can patch narrow areas instead of rewriting one large file:
+
+- `src/durableq/queue.py`: public `DurableQueue` API and state-transition orchestration.
+- `src/durableq/storage.py`: SQLite connection and transaction context managers.
+- `src/durableq/schema.py`: table, index, and constraint creation.
+- `src/durableq/codec.py`: JSON serialization and `sqlite3.Row` to `Job` mapping.
+- `src/durableq/models.py`: public dataclasses and enums.
+- `src/durableq/exceptions.py`: public exception types.
+- `src/durableq/cli.py`: command-line interface.
+
+Preserve this split. When fixing a behavior, edit the smallest relevant module.
+Do not collapse helpers back into `queue.py`.
+
 ## Constraints
 
 - Python **3.11 or newer**.
@@ -196,6 +212,7 @@ and return exit code `2`. Invalid payload/result JSON must use this same error p
 ## 9. Quality expectations
 
 - Keep state transitions transactional and easy to audit.
+- Keep files small and patchable. `queue.py` is at the size limit for this benchmark; prefer focused edits and helper functions in the smaller modules when appropriate.
 - Avoid process-local locks as the only concurrency protection; correctness must come from SQLite transactions/constraints.
 - Do not swallow database errors broadly.
 - Add candidate-authored tests for important edge cases, especially concurrency and rollback.
