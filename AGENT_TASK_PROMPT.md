@@ -11,13 +11,13 @@ Do not analyze all failures.
 
 Run only:
 python3 -m compileall -q src tests
-PYTHONPATH=".:./tests" python3 -m unittest tests.test_basic.BasicQueueTests.test_validation_and_missing_job_errors -v
+PYTHONPATH=".:./tests" python3 -m unittest tests.test_dedupe.DedupeTests.test_active_dedupe_returns_original_job -v
 
 Fix only:
-tests.test_basic.BasicQueueTests.test_validation_and_missing_job_errors
+tests.test_dedupe.DedupeTests.test_active_dedupe_returns_original_job
 
 Allowed edit:
-src/durableq/queue.py enqueue() max_attempts validation and ValidationError import only.
+src/durableq/queue.py enqueue() active dedupe only.
 
 Do not edit claim().
 Do not edit add_dependency().
@@ -32,12 +32,12 @@ Do not use git commands.
 Do not rewrite a whole method unless the patch is under 10 lines.
 
 Inspect with:
-rg -n "def enqueue|max_attempts|ValidationError|dedupe_key" src/durableq/queue.py src/durableq/exceptions.py
+rg -n "def enqueue|dedupe_key" src/durableq/queue.py src/durableq/schema.py
 nl -ba src/durableq/queue.py | sed -n '53,105p'
 
 After one patch, run only:
 python3 -m compileall -q src tests
-PYTHONPATH=".:./tests" python3 -m unittest tests.test_basic.BasicQueueTests.test_validation_and_missing_job_errors -v
+PYTHONPATH=".:./tests" python3 -m unittest tests.test_dedupe.DedupeTests.test_active_dedupe_returns_original_job -v
 
 Then stop.
 ```
