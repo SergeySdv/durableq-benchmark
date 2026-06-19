@@ -1,4 +1,4 @@
-Read /Users/sergei/PycharmProjects/durableq-benchmark/AGENT_TASK_PROMPT.md and follow it exactly.
+Read /durableq-benchmark/AGENT_TASK_PROMPT.md and follow it exactly.
 
 Do not add any extra "Important" instructions.
 Do not add single-test constraints.
