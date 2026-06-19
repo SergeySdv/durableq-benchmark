@@ -4,6 +4,27 @@ You inherited an incomplete SQLite-backed work queue used by local build and cod
 
 This is a repository-level task. Read the whole repository before editing. You may refactor implementation code and add tests, but **do not modify or remove the supplied tests**.
 
+## Branching requirement
+
+Before implementing the solution, create and work on a dedicated branch for
+your run. The branch name must identify the agent harness and model clearly so
+results are attributable later.
+
+Use this format:
+
+```text
+solution/<agent-harness>/<model-name>
+```
+
+Examples:
+
+- `solution/pi/qwen3.6-27b-mlx`
+- `solution/pi/zai-glm-4.7`
+- `solution/opencode/qwen3.6-35b-mlx`
+
+If you retry the same model, append a short run suffix such as
+`-run2` or `-20260619`. Do not commit solution code directly on `main`.
+
 ## Implementation layout
 
 The queue implementation is intentionally split into small modules so local
