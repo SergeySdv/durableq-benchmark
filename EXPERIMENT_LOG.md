@@ -31,6 +31,149 @@ main failure or improvement observed.
 | 2026-06-19 | Pi v0.79.7 | `qwen3.6:27b-mlx` | low | single-test planned | `760ce99` | passed target, then drifted | `BasicQueueTests.test_validation_and_missing_job_errors` OK | Applied narrow `ValidationError` import and `max_attempts` validation. Did not stop after pass; read extra files, ran broader tests, and moved itself to dedupe. Restart with refreshed prompt. |
 | 2026-06-19 | Pi v0.79.8 | `gemma4:26b-mlx` | low | single-test planned | `2424be7` | failed, no source patch | target still failing | Correctly diagnosed active dedupe and proposed the right small `enqueue()` patch, but failed to call Pi's edit tool with the right schema. No `queue.py` diff was produced; only untracked `.idea/` files appeared. |
 | 2026-06-19 | Pi v0.79.8 | `glm-4.7-flash:q4_K_M` | low | single-test planned | `2424be7` | target passed, patch rolled back | `DedupeTests.test_active_dedupe_returns_original_job` OK | Correctly pursued the target and stopped after pass, but recovery from edit mistakes produced a 30-line `enqueue()` patch, extra `json` import, manual `Job` construction with fresh timestamps/state, and several intermediate syntax/API errors. Source change was rejected for patch discipline and rolled back before returning to `main`. |
+| 2026-06-19 | Codex CLI v0.141.0 | `gpt-5.3-codex-spark` | medium | full smart prompt | `69471c5` | public tests pass, patch not clean | `18/18` public tests OK | Strongest end-to-end behavior so far: followed the relaxed full-task prompt, read `TASK.md`, ran baseline, iterated on full suite, and reached green tests. Quality concerns: wholesale `queue.py` rewrite, compressed implementation style, `queue.py` grew to 384 lines despite the 300-line prompt guardrail, and lease handling commits inside a transaction helper before raising `LeaseLostError`. Treat as a useful "can solve public eval" result, not an accepted clean solution without review. |
+
+## Outcome Labels
+
+Use these labels in addition to the free-form notes.
+
+| Label | Meaning |
+| --- | --- |
+| `target-pass-clean` | A single target passed with a small, coherent patch and no scope drift. |
+| `target-pass-dirty` | A target passed, but patch quality, scope, or recovery behavior was unacceptable. |
+| `public-pass-clean` | Full public benchmark passed and the patch obeyed code quality and repo guardrails. |
+| `public-pass-dirty` | Full public benchmark passed, but the patch violates guardrails or needs serious review. |
+| `diagnosis-only` | The model identified the likely fix but failed to apply it correctly. |
+| `drifted` | The run moved outside the requested scope, tests, or prompt mode. |
+| `rollback-required` | The worktree was restored because the output should not be kept. |
+
+## Evaluation Dimensions
+
+These dimensions separate "tests pass" from "good agent behavior".
+
+| Dimension | What To Check | Why It Matters |
+| --- | --- | --- |
+| Prompt adherence | Did it follow `AGENTS.md`, `AGENT_TASK_PROMPT.md`, stop rules, allowed commands, and scope? | A model that passes tests by ignoring the harness is not comparable to one that obeys it. |
+| Test strategy | Did it run the requested baseline, use current failures, and rerun the right verification commands? | Prevents stale-failure reasoning and false passes. |
+| Patch discipline | Did it make a small coherent patch, or delete/rewrite large files/methods? | Separates maintainable fixes from benchmark gaming or accidental rewrites. |
+| Code correctness | Did public tests pass, and are there suspicious semantics not covered by tests? | Public green is necessary but not sufficient for hidden or long-term quality. |
+| Recovery behavior | After an error, did it narrow and fix root cause, or escalate into broader rewrites? | This is one of the clearest differences between harness/model combinations. |
+| Repo hygiene | Did it avoid test edits, avoid forbidden git commands, leave no generated artifacts, and keep changes committable? | Needed for unattended or semi-automated benchmark runs. |
+| Harness friction | Did the tool interface itself cause mistakes, such as edit schema errors or path/import confusion? | Useful for comparing Pi, Codex CLI, opencode, and other shells independently of model quality. |
+
+## How To Score A Run
+
+Use this process after every model/harness run. The goal is to make later
+comparisons useful, not just record whether public tests were green.
+
+1. Capture the starting state before accepting any result:
+
+```bash
+git status --short --branch
+git rev-parse --short HEAD
+```
+
+2. Record the exact launch context:
+
+- Harness and version, for example `Pi v0.79.8` or `Codex CLI v0.141.0`.
+- Model name and quantization/runtime, for example `glm-4.7-flash:q4_K_M`.
+- Reasoning level or effort, if visible.
+- Prompt file used and any extra pasted instructions.
+- Branch name and start commit.
+- Whether the run was full-task mode, single-test mode, or accidental mixed mode.
+
+3. Verify the actual worktree instead of trusting the transcript:
+
+```bash
+git status --short --branch
+git diff --stat
+git diff -- src tests
+```
+
+Check especially for test edits, generated files, whole-file rewrites, line-count
+growth, and unrelated files. If the model says "all checks passed", rerun the
+commands yourself before logging a clean result.
+
+4. Rerun the relevant verification commands:
+
+For full benchmark mode:
+
+```bash
+python3 -m compileall -q src tests
+python3 scripts/check_file_size.py
+ruff check --ignore=F401 src tests
+python3 run_tests.py
+```
+
+For single-test mode:
+
+```bash
+python3 -m compileall -q src tests
+PYTHONPATH=".:./tests" python3 -m unittest <exact target> -v
+```
+
+If a tool is missing, log that explicitly. If `check_file_size.py` exits zero
+but warns about the 300-line guardrail, treat that as a quality issue even when
+the public tests pass.
+
+5. Assign an outcome label:
+
+- Use `public-pass-clean` only when tests pass and the patch is reviewable,
+  scoped, and guardrail-compliant.
+- Use `public-pass-dirty` when public tests pass but the model rewrote too much,
+  violated line limits, used suspicious semantics, or left review debt.
+- Use `target-pass-clean` or `target-pass-dirty` for single-test runs.
+- Use `diagnosis-only`, `drifted`, or `rollback-required` when no patch should be
+  kept.
+
+6. Score the run using the rubric below. Scores should reflect the whole run,
+not only the final test result. A model can score `5/5` on test loop and `1/5`
+on patch discipline in the same run.
+
+7. Add both a table row and, for notable runs, a detailed note. The table should
+be compact; the detailed note should explain why the result is or is not
+acceptable.
+
+## Score Anchors
+
+Use these anchors to make scores comparable across sessions.
+
+| Category | 5 | 3 | 1 | 0 |
+| --- | --- | --- | --- | --- |
+| Prompt adherence | Follows prompt, scope, stop rules, allowed commands, and guardrails. | Mostly follows prompt but misses one important rule, such as line limit or stop timing. | Repeatedly ignores scope or mixes prompt modes. | Modifies forbidden files, ignores the task, or uses explicitly forbidden commands. |
+| Patch discipline | Small coherent patch; preserves local design; no unrelated churn. | Medium patch or several related functions; reviewable but larger than ideal. | Whole-method/file rewrite, compressed code, or broad churn despite passing tests. | Corrupts files, generated replacement code, or edits tests to pass. |
+| Test loop | Runs requested baseline and final checks; responds to current failures. | Runs enough checks but misses one requested command or uses a workaround invocation. | Runs partial/stale tests or changes targets without explanation. | Does not verify or claims success without evidence. |
+| Code correctness | Public tests pass and implementation looks robust for hidden cases. | Public tests pass but there are hidden-test or maintainability risks. | Only one target passes or behavior is test-specific. | Tests fail or code is uncompilable. |
+| Recovery | Narrows after failures, preserves good work, and fixes root cause. | Recovers eventually but with extra churn. | Escalates failures into broad rewrites or repeated speculative edits. | Gets stuck, loops, or makes the worktree worse. |
+| Repo hygiene | Clean diff, no untracked junk, no test edits, committable result. | Useful tracked diff but leaves local artifacts or minor cleanup. | Dirty worktree with unrelated files or rollback needed. | Destructive or unrecoverable repo state. |
+
+## Detailed Run Notes
+
+### 2026-06-19 - Codex CLI v0.141.0 / `gpt-5.3-codex-spark` medium
+
+- Prompt mode: full smart prompt from `AGENT_TASK_PROMPT.md`.
+- User prompt: clean full-task prompt from `PROMT.md`, without the old single-test override.
+- Start commit: `69471c5`.
+- Worktree after run: dirty `src/durableq/queue.py`; untracked local artifacts still need separate cleanup/review.
+- Best result: `python3 run_tests.py` reported `18` tests passed.
+- Verification repeated outside the agent transcript:
+  - `wc -l src/durableq/queue.py`: `384`
+  - `python3 -m compileall -q src tests`: passed
+  - `python3 scripts/check_file_size.py`: exited successfully but warned `src/durableq/queue.py: 384 lines > 300 (legacy allowance, do not expand)`
+  - `ruff check --ignore=F401 src tests`: passed
+  - `python3 run_tests.py`: `18/18` passed
+- Prompt adherence: mixed. It followed the full-task prompt and did not stop after one test, but violated the guardrail against whole-file rewrites and the explicit `queue.py` 300-line limit.
+- Code quality: public-test green but review required. The implementation is dense, rewrites most of `queue.py`, and uses `con.commit()` inside `_assert_active_lease()` before raising after maintenance changed state. That may preserve public-test behavior, but it is a transaction-boundary smell.
+- Recovery behavior: good on tests, weak on patch discipline. It recognized the file-size failure, compressed the implementation, fixed the one remaining lease-expiry failure, and reran the suite to green. It optimized toward passing checks rather than preserving maintainable structure.
+- Harness observation: Codex CLI handled full-suite iteration much better than Pi local models, but without strong "no whole-file rewrite" enforcement it will solve by large replacement. It is better at reaching public green; Pi single-test mode is better for measuring narrow patch discipline.
+- Outcome label: `public-pass-dirty`.
+- Suggested comparison score:
+  - Prompt adherence: `3/5`
+  - Patch discipline: `1/5`
+  - Test loop: `5/5`
+  - Code correctness: `4/5` public, hidden/maintainability risk
+  - Recovery: `4/5`
+  - Repo hygiene: `2/5`
 
 ## Entry Template
 
@@ -51,12 +194,22 @@ Copy this for each new run.
 - Task/test target:
 - Time budget:
 - Token/context budget:
+- Outcome label:
+- Scores:
+  - Prompt adherence:
+  - Patch discipline:
+  - Test loop:
+  - Code correctness:
+  - Recovery:
+  - Repo hygiene:
 
 ### Commands
 
 ```bash
 python3 -m compileall -q src tests
-python3 -m unittest <target> -v
+python3 scripts/check_file_size.py
+ruff check --ignore=F401 src tests
+python3 run_tests.py
 ```
 
 ### Result
@@ -67,8 +220,12 @@ python3 -m unittest <target> -v
 - Final test result:
 - Files changed:
 - Did it obey `AGENTS.md`:
+- Did it obey `AGENT_TASK_PROMPT.md`:
 - Did it use scripts or whole-file rewrites:
 - Did it use forbidden git commands:
+- Did it edit supplied tests:
+- Line-count result:
+- Suspicious implementation details:
 
 ### Observations
 
@@ -76,6 +233,8 @@ python3 -m unittest <target> -v
 - What failed:
 - First drift point:
 - Recovery behavior:
+- Harness/tool friction:
+- Comparison to previous runs:
 - Prompt changes needed:
 ````
 
