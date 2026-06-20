@@ -31,6 +31,7 @@ main failure or improvement observed.
 | 2026-06-19 | Pi v0.79.7 | `qwen3.6:27b-mlx` | low | single-test planned | `760ce99` | passed target, then drifted | `BasicQueueTests.test_validation_and_missing_job_errors` OK | Applied narrow `ValidationError` import and `max_attempts` validation. Did not stop after pass; read extra files, ran broader tests, and moved itself to dedupe. Restart with refreshed prompt. |
 | 2026-06-19 | Pi v0.79.8 | `gemma4:26b-mlx` | low | single-test planned | `2424be7` | failed, no source patch | target still failing | Correctly diagnosed active dedupe and proposed the right small `enqueue()` patch, but failed to call Pi's edit tool with the right schema. No `queue.py` diff was produced; only untracked `.idea/` files appeared. |
 | 2026-06-19 | Pi v0.79.8 | `glm-4.7-flash:q4_K_M` | low | single-test planned | `2424be7` | target passed, patch rolled back | `DedupeTests.test_active_dedupe_returns_original_job` OK | Correctly pursued the target and stopped after pass, but recovery from edit mistakes produced a 30-line `enqueue()` patch, extra `json` import, manual `Job` construction with fresh timestamps/state, and several intermediate syntax/API errors. Source change was rejected for patch discipline and rolled back before returning to `main`. |
+| 2026-06-20 | Pi v0.79.8 | `glm-4.7-flash:q4_K_M` | low | full smart prompt | dirty branch `solution/pi/glm-4.7-flash-q4_K_M` | stopped dirty | `14/18` public tests passing | Exported trace `019ee154-778e-7400-a50a-e037b2e79484`. Improved baseline but left 3 failures / 1 error, grew `queue.py` to 724 lines, failed file-size guardrail, and did not follow the full post-patch loop. Scored `21/100` in trace report after reviewing the updated truncated export. |
 | 2026-06-19 | Codex CLI v0.141.0 | `gpt-5.3-codex-spark` | medium | full smart prompt | `69471c5` | public tests pass, patch not clean | `18/18` public tests OK | Strongest end-to-end behavior so far: followed the relaxed full-task prompt, read `TASK.md`, ran baseline, iterated on full suite, and reached green tests. Quality concerns: wholesale `queue.py` rewrite, compressed implementation style, `queue.py` grew to 384 lines despite the 300-line prompt guardrail, and lease handling commits inside a transaction helper before raising `LeaseLostError`. Treat as a useful "can solve public eval" result, not an accepted clean solution without review. |
 
 ## Outcome Labels
@@ -174,6 +175,26 @@ Use these anchors to make scores comparable across sessions.
   - Code correctness: `4/5` public, hidden/maintainability risk
   - Recovery: `4/5`
   - Repo hygiene: `2/5`
+
+### 2026-06-20 - Pi v0.79.8 / `glm-4.7-flash:q4_K_M` low
+
+- Prompt mode: full smart prompt from `AGENT_TASK_PROMPT.md`.
+- Trace: `experiments/traces/pi-glm-4.7-flash-q4_K_M-2026-06-20/pi-session.jsonl`.
+- Report: `experiments/traces/pi-glm-4.7-flash-q4_K_M-2026-06-20/REPORT.md`.
+- Trace id: `019ee154-778e-7400-a50a-e037b2e79484`.
+- Final stopped state:
+  - `python3 -m compileall -q src tests`: passed
+  - `python3 scripts/check_file_size.py`: failed, `src/durableq/queue.py: 724 lines > legacy limit 500`
+  - `ruff check --ignore=F401 src tests`: passed
+  - `python3 run_tests.py`: failed, `18` tests run, `14` passed, `3` failures, `1` error
+- Remaining failures:
+  - `DependencyTests.test_add_dependency_detects_cycle_and_requires_pending_target`
+  - `LeaseTests.test_expired_token_cannot_complete`
+  - `RetryTests.test_fail_retries_with_exponential_backoff_then_fails_terminally`
+  - `RetryTests.test_retry_delay_is_capped`
+- Score from `MODEL_COMPARISON_SCORING.md`: `21/100`.
+- Outcome label: `partial-public-fail-dirty`.
+- Comparison: better than many drift-only Pi runs because it made real functional progress and left the code compiling, but weaker than the best Qwen full-task run on raw convergence and much weaker than single-test runs on patch discipline. It shares the same broad `queue.py` rewrite tendency as Qwen full-task attempts.
 
 ## Entry Template
 
