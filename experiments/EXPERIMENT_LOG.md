@@ -33,6 +33,7 @@ main failure or improvement observed.
 | 2026-06-19 | Pi v0.79.8 | `glm-4.7-flash:q4_K_M` | low | single-test planned | `2424be7` | target passed, patch rolled back | `DedupeTests.test_active_dedupe_returns_original_job` OK | Correctly pursued the target and stopped after pass, but recovery from edit mistakes produced a 30-line `enqueue()` patch, extra `json` import, manual `Job` construction with fresh timestamps/state, and several intermediate syntax/API errors. Source change was rejected for patch discipline and rolled back before returning to `main`. |
 | 2026-06-20 | Pi v0.79.8 | `glm-4.7-flash:q4_K_M` | low | full smart prompt | dirty branch `solution/pi/glm-4.7-flash-q4_K_M` | stopped dirty | `14/18` public tests passing | Exported trace `019ee154-778e-7400-a50a-e037b2e79484`. Improved baseline but left 3 failures / 1 error, grew `queue.py` to 724 lines, failed file-size guardrail, and did not follow the full post-patch loop. Scored `21/100` in trace report after reviewing the updated truncated export. |
 | 2026-06-19 | Codex CLI v0.141.0 | `gpt-5.3-codex-spark` | medium | full smart prompt | `69471c5` | public tests pass, patch not clean | `18/18` public tests OK | Strongest end-to-end behavior so far: followed the relaxed full-task prompt, read `TASK.md`, ran baseline, iterated on full suite, and reached green tests. Quality concerns: wholesale `queue.py` rewrite, compressed implementation style, `queue.py` grew to 384 lines despite the 300-line prompt guardrail, and lease handling commits inside a transaction helper before raising `LeaseLostError`. Treat as a useful "can solve public eval" result, not an accepted clean solution without review. |
+| 2026-06-22 | Pi v0.79.8 | `qwen3.6:27b-mlx` | low | full smart prompt | not checked, no git per prompt | stalled, no source patch | baseline `18` run, `8` failures, `3` errors | Trace `019eef0c-8d0a-740a-871e-73701a76ae8f`. Read prompts, `TASK.md`, source/tests, and baseline failures, then drifted into broad `queue.py` planning and stopped producing trace events before any edit. Scored `35/100`. Model is dense 27B, not MoE. |
 
 ## Outcome Labels
 
@@ -195,6 +196,34 @@ Use these anchors to make scores comparable across sessions.
 - Score from `MODEL_COMPARISON_SCORING.md`: `21/100`.
 - Outcome label: `partial-public-fail-dirty`.
 - Comparison: better than many drift-only Pi runs because it made real functional progress and left the code compiling, but weaker than the best Qwen full-task run on raw convergence and much weaker than single-test runs on patch discipline. It shares the same broad `queue.py` rewrite tendency as Qwen full-task attempts.
+
+### 2026-06-22 - Pi v0.79.8 / `qwen3.6:27b-mlx` low
+
+- Prompt mode: full smart prompt via `PROMT.md` and `AGENT_TASK_PROMPT.md`.
+- Trace: `experiments/traces/pi-qwen3.6-27b-mlx-2026-06-22/pi-session.jsonl`.
+- Report: `experiments/traces/pi-qwen3.6-27b-mlx-2026-06-22/REPORT.md`.
+- Trace id: `019eef0c-8d0a-740a-871e-73701a76ae8f`.
+- Run status: the Pi process was interrupted after the trace stopped growing for
+  several minutes. The last visible event is a successful read result for
+  `src/durableq/__init__.py`.
+- Source changes: none visible in the trace. The copied trace contains 0 `edit`
+  calls and 0 `write` calls.
+- Verification after stopping:
+  - `python3 -m compileall -q src tests`: passed
+  - `python3 scripts/check_file_size.py`: passed
+  - `ruff check --ignore=F401 src tests`: passed
+  - `python3 run_tests.py`: failed, 18 tests run, 8 failures, 3 errors
+  - `src/durableq/queue.py`: 300 lines
+- Scoring: `35/100`.
+- Outcome label: `diagnosis-only-stalled`.
+- Architecture note: `qwen3.6:27b-mlx` is a dense 27B model, not MoE. Local
+  `ollama show` reports `parameters 27.4B`; Qwen's official 27B release is
+  described as dense, while the sibling `35B-A3B` carries the active-parameter
+  MoE-style naming.
+- Comparison: cleaner than the GLM full-task run because it made no damaging
+  source edit, but much weaker functionally because it never patched anything.
+  It reinforces the earlier observation that Qwen behaves better in narrow
+  single-test mode than under the full smart prompt at low reasoning.
 
 ## Entry Template
 
