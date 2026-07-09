@@ -1,0 +1,21 @@
+# Codex Subagent DurableQ Run Metadata
+
+- Date: 2026-07-02
+- Harness: Codex API coding agent with one worker subagent
+- Model: GPT-5 family, inherited by worker subagent
+- Prompt mode: full DurableQ benchmark experiment requested by user
+- User request: run experiment in `experiments` with subagent, pass all tasks, create report, do not commit
+- Commit: not recorded; no git commands were used during the run
+- Baseline command: `python3 -m compileall -q src tests`
+- Baseline tests: `python3 run_tests.py`
+- Baseline result: 18 tests run, 8 failures, 3 errors
+- Final result: public suite passed, guardrails passed
+- Outcome label: public-pass-clean
+- Changed runtime files:
+  - `src/durableq/queue.py`
+  - `src/durableq/transitions.py`
+  - `src/durableq/validation.py`
+- Changed experiment files:
+  - `experiments/traces/codex-subagent-gpt-5-2026-07-02/metadata.md`
+  - `experiments/traces/codex-subagent-gpt-5-2026-07-02/REPORT.md`
+- Commit status: not committed
