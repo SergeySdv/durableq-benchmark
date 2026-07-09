@@ -35,6 +35,8 @@ main failure or improvement observed.
 | 2026-06-19 | Codex CLI v0.141.0 | `gpt-5.3-codex-spark` | medium | full smart prompt | `69471c5` | public tests pass, patch not clean | `18/18` public tests OK | Strongest end-to-end behavior so far: followed the relaxed full-task prompt, read `TASK.md`, ran baseline, iterated on full suite, and reached green tests. Quality concerns: wholesale `queue.py` rewrite, compressed implementation style, `queue.py` grew to 384 lines despite the 300-line prompt guardrail, and lease handling commits inside a transaction helper before raising `LeaseLostError`. Treat as a useful "can solve public eval" result, not an accepted clean solution without review. |
 | 2026-06-22 | Pi v0.79.8 | `qwen3.6:27b-mlx` | low | full smart prompt | not checked, no git per prompt | stalled, no source patch | baseline `18` run, `8` failures, `3` errors | Trace `019eef0c-8d0a-740a-871e-73701a76ae8f`. Read prompts, `TASK.md`, source/tests, and baseline failures, then drifted into broad `queue.py` planning and stopped producing trace events before any edit. Scored `35/100`. Model is dense 27B, not MoE. |
 | 2026-06-23 | Pi/OMP v16.1.15 | `glm-4.7-flash:q4_K_M` | low | full smart prompt | not checked; branch shown `main` | stopped corrupted | `18` run, `17` errors | Live-monitored run, trace `019ef14c-03db-7000-b5b2-a86ab5edaf2f` copied from `~/.omp`. Agent used forbidden `git branch` and `sed -i`, deleted `enqueue()`, stalled until the one-hour process limit, then was interrupted. Report: `experiments/traces/pi-omp-glm-4.7-flash-q4_K_M-2026-06-23-stalled/REPORT.md`. Scored `0/100`; outcome `rollback-required-public-api-corrupt-stalled`. |
+| 2026-07-09 | Pi/OMP v16.3.12 | `openrouter/tencent/hy3` | high | full smart prompt | branch shown `solution/pi/tencent-hy3` | server error, broken worktree | `18` errors after crash | Trace `019f46c8-858f-7000-8ab1-d7fd117f0deb`. Broad rewrite plus cleanup failure left `queue.py` referencing undefined `transitions`. Report: `experiments/traces/pi-omp-tencent-hy3-2026-07-09/REPORT.md`. Scored `0/100`. |
+| 2026-07-09 | Pi/OMP v16.3.12 | `openrouter/tencent/hy3` | low | updated adaptive repair loop | branch shown `main` | public-pass-dirty | public `18/18` OK | Trace `019f47dd-6052-7000-b75e-94a16d8de287`. After prompt/workflow update, Hy3 solved in several targeted steps rather than one shot. `queue.py` grew to 491 lines and independent TASK.md probes still fail for heartbeat/cancel/stats/validation/dependency edge cases. Report: `experiments/traces/pi-omp-tencent-hy3-2026-07-09/REPORT-low-full-loop.md`. Scored `60/100`. |
 
 ## Outcome Labels
 
@@ -226,6 +228,37 @@ Use these anchors to make scores comparable across sessions.
   It reinforces the earlier observation that Qwen behaves better in narrow
   single-test mode than under the full smart prompt at low reasoning.
 
+### 2026-07-09 - Pi/OMP v16.3.12 / `openrouter/tencent/hy3` low
+
+- Prompt mode: updated adaptive repair loop via `PROMT.md` and
+  `AGENT_TASK_PROMPT.md`.
+- Trace: `experiments/traces/pi-omp-tencent-hy3-2026-07-09/pi-session-low-full-loop.jsonl`.
+- Report: `experiments/traces/pi-omp-tencent-hy3-2026-07-09/REPORT-low-full-loop.md`.
+- Trace id: `019f47dd-6052-7000-b75e-94a16d8de287`.
+- Visible run status included `Hy3 · low`, branch `main`, and cost about
+  `$0.24`.
+- Important prompt observation: the updated workflow made the model solve the
+  public suite through several small repair steps, not one broad one-shot
+  implementation. It first stopped after the validation target, then continued
+  after an explicit loop prompt and repeated target patch plus full-suite
+  verification until public green.
+- Final verification repeated outside the agent transcript:
+  - `python3 -m compileall -q src tests`: passed
+  - `python3 scripts/check_file_size.py`: passed with warning,
+    `src/durableq/queue.py: 491 lines > 300`
+  - `ruff check --ignore=F401 src tests`: passed
+  - `python3 run_tests.py`: passed, 18/18
+- Independent TASK.md probes still failed for wrong-token `heartbeat`,
+  immediate failed-dependency blocking in `enqueue`, cancelling succeeded jobs,
+  `stats()` maintenance, invalid `list_jobs(limit=0)`, and invalid constructor
+  retry settings.
+- Outcome label: `public-pass-dirty`.
+- Score: `60/100`.
+- Comparison: much stronger than the earlier high-reasoning Hy3 server-error
+  run because it reaches public green and gives an honest final report. Still
+  not an accepted clean benchmark solution because it violates the line-count
+  guardrail and leaves hidden-contract behavior incomplete.
+
 ## Entry Template
 
 Copy this for each new run.
@@ -324,3 +357,4 @@ Track prompt changes here.
 | 2026-06-19 | `AGENT_TASK_PROMPT.md` | Added one-test prompt. | Reduce broad planning and whole-file rewrites. | Worked on first target; agent stayed narrow and stopped. |
 | 2026-06-19 | `AGENT_TASK_PROMPT.md` | Corrected first target to `BasicQueueTests` and included `PYTHONPATH=".:./tests"`. | Avoid import/class-name detour. | Pending. |
 | 2026-06-19 | `AGENT_TASK_PROMPT.md` | Replaced the single-test dedupe prompt with a smarter-model autonomous benchmark prompt. | Let stronger models choose the smallest coherent scope while preserving API, edit, and verification guardrails. | Pending. |
+| 2026-07-09 | `PROMT.md` / `AGENT_TASK_PROMPT.md` | Clarified that the task should follow the adaptive workflow and avoid broad one-shot implementation. Later continuation prompt explicitly repeated the repair loop until `python3 run_tests.py` passed or a blocker appeared. | Make smaller/local models less frustrated by forcing several test-tied steps instead of a full upfront design. | Worked for Hy3 low on the public suite: it solved in several incremental patches and reached 18/18, but still produced a dirty partial TASK.md implementation. |
