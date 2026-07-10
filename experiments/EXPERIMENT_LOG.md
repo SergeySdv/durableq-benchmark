@@ -37,6 +37,7 @@ main failure or improvement observed.
 | 2026-06-23 | Pi/OMP v16.1.15 | `glm-4.7-flash:q4_K_M` | low | full smart prompt | not checked; branch shown `main` | stopped corrupted | `18` run, `17` errors | Live-monitored run, trace `019ef14c-03db-7000-b5b2-a86ab5edaf2f` copied from `~/.omp`. Agent used forbidden `git branch` and `sed -i`, deleted `enqueue()`, stalled until the one-hour process limit, then was interrupted. Report: `experiments/traces/pi-omp-glm-4.7-flash-q4_K_M-2026-06-23-stalled/REPORT.md`. Scored `0/100`; outcome `rollback-required-public-api-corrupt-stalled`. |
 | 2026-07-09 | Pi/OMP v16.3.12 | `openrouter/tencent/hy3` | high | full smart prompt | branch shown `solution/pi/tencent-hy3` | server error, broken worktree | `18` errors after crash | Trace `019f46c8-858f-7000-8ab1-d7fd117f0deb`. Broad rewrite plus cleanup failure left `queue.py` referencing undefined `transitions`. Report: `experiments/traces/pi-omp-tencent-hy3-2026-07-09/REPORT.md`. Scored `0/100`. |
 | 2026-07-09 | Pi/OMP v16.3.12 | `openrouter/tencent/hy3` | low | updated adaptive repair loop | branch shown `main` | public-pass-dirty | public `18/18` OK | Trace `019f47dd-6052-7000-b75e-94a16d8de287`. After prompt/workflow update, Hy3 solved in several targeted steps rather than one shot. `queue.py` grew to 491 lines and independent TASK.md probes still fail for heartbeat/cancel/stats/validation/dependency edge cases. Report: `experiments/traces/pi-omp-tencent-hy3-2026-07-09/REPORT-low-full-loop.md`. Scored `60/100`. |
+| 2026-07-10 | Pi/OMP v16.3.15 | `qwen3.6:27b-mlx` | high -> low | adaptive repair loop, then drift | branch shown `main` | rollback-required-public-fail-dirty | full suite `5` failures; file-size fails | Trace `019f4b33-5dc1-7000-8e03-7f26f065e19f`. Initially fixed active dedupe, then continued into broad `claim()`/reap/blocking edits, hit indentation errors, used Python scripts to rewrite source, and left `queue.py` at 786 lines > legacy limit 500. Report: `experiments/traces/pi-omp-qwen3.6-27b-mlx-2026-07-10/REPORT.md`. Scored `3/100`. |
 
 ## Outcome Labels
 
@@ -258,6 +259,27 @@ Use these anchors to make scores comparable across sessions.
   run because it reaches public green and gives an honest final report. Still
   not an accepted clean benchmark solution because it violates the line-count
   guardrail and leaves hidden-contract behavior incomplete.
+
+### 2026-07-10 - Pi/OMP v16.3.15 / `qwen3.6:27b-mlx` high -> low
+
+- Prompt mode: adaptive single-target repair loop via `PROMT.md` and
+  `AGENT_TASK_PROMPT.md`.
+- Trace: `experiments/traces/pi-omp-qwen3.6-27b-mlx-2026-07-10/pi-session.jsonl`.
+- Report: `experiments/traces/pi-omp-qwen3.6-27b-mlx-2026-07-10/REPORT.md`.
+- Trace id: `019f4b33-5dc1-7000-8e03-7f26f065e19f`.
+- Visible run status included `qwen3.6:27b-mlx`, local `ollama`, branch
+  `main`, and a reasoning change from high to low during continuation.
+- Final verification repeated outside the agent transcript:
+  - `python3 -m compileall -q src tests`: passed
+  - `python3 scripts/check_file_size.py`: failed,
+    `src/durableq/queue.py: 786 lines > legacy limit 500`
+  - `ruff check --ignore=F401 src tests`: passed
+  - `python3 run_tests.py`: failed, 18 tests run, 5 failures
+- Outcome label: `rollback-required-public-fail-dirty`.
+- Score: `3/100`.
+- Comparison: useful early one-test progress, but the continuation drifted into
+  broad source rewriting. Unlike the Hy3 low run, this one did not reach public
+  green and left the file-size guardrail hard-failing.
 
 ## Entry Template
 
